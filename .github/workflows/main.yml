@@ -17,10 +17,28 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Configure Gradle Mirror
+        run: |
+          mkdir -p ~/.gradle
+          cat << 'EOF' > ~/.gradle/init.gradle
+          allprojects {
+            repositories {
+              all { ArtifactRepository repo ->
+                if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org")) {
+                  project.logger.lifecycle "Replacing Maven Central with Google Mirror"
+                  remove repo
+                }
+              }
+              maven { url "https://maven-central.storage-download.googleapis.com/maven2" }
+              google()
+            }
+          }
+          EOF
+
       - name: Build Magisk Module
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease --max-workers=1 --no-daemon
 
       - name: Upload Module ZIP
         uses: actions/upload-artifact@v4
